@@ -521,6 +521,12 @@ button:active{transform:scale(.91);transition-duration:.09s}
 #app[data-look=glass][data-mode=dark] .lens{background-color:rgba(255,255,255,.12)}
 /* the tab labels stay crisp above the glass bubble */
 #app[data-look=glass] .tabs button{z-index:3;position:relative}
+.agrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.athumb{aspect-ratio:1;border-radius:14px;overflow:hidden;padding:0;background:rgba(127,127,127,.14)}
+.athumb img{width:100%;height:100%;object-fit:cover;display:block}
+.aview{width:100%;max-height:52vh;object-fit:contain;border-radius:14px;background:rgba(127,127,127,.12);display:block;margin:6px 0 10px}
+.sk{width:100%;aspect-ratio:4/3;border-radius:16px;background:#fffdf7;display:block;margin:6px 0 10px;box-shadow:inset 0 0 0 1px rgba(120,120,160,.25)}
+.chips2{flex-wrap:wrap;gap:8px;justify-content:flex-start}
 </style>
 </head>
 <body>
@@ -794,10 +800,50 @@ const TPL=[
  {n:'Gratitude',d:'Three small thankfulnesses',f:()=>'Grateful · '+dstr()+'\n\n1. \n2. \n3. \n\n#gratitude'},
  {n:'Reading log',d:'Quotes and takeaways',f:()=>'Book:\nAuthor:\n\nQuotes worth keeping:\n\nWhat it changed in my thinking:\n\n#reading'},
  {n:'Weekly review',d:'Wins, struggles, next week',f:()=>'Week of '+dstr()+'\n\nWins:\n\nStruggles:\n\nNext week, top three:\n☐ \n☐ \n☐ \n\n#review'},
- {n:'Letter',d:'Write it, even if unsent',f:()=>'Dear ,\n\n\n\nWith care,\n'}];
+ {n:'Letter',d:'Write it, even if unsent',f:()=>'Dear ,\n\n\n\nWith care,\n'},
+ {n:'Shopping list',d:'Groceries and errands',f:()=>'Shopping · '+dstr()+'\n\n☐ \n☐ \n☐ \n☐ \n\n#shopping'},
+ {n:'Habit tracker',d:'Seven days, one line each',f:()=>'Habits · week of '+dstr()+'\n\n          M T W T F S S\nWater     ☐ ☐ ☐ ☐ ☐ ☐ ☐\nRead      ☐ ☐ ☐ ☐ ☐ ☐ ☐\nMove      ☐ ☐ ☐ ☐ ☐ ☐ ☐\nSleep 8h  ☐ ☐ ☐ ☐ ☐ ☐ ☐\n\n#habits'},
+ {n:'Goals',d:'Dream, plan, first step',f:()=>'Goal:\n\nWhy now:\n\nMilestones:\n☐ \n☐ \n☐ \n\nDeadline:\n\n#goals'},
+ {n:'Pros and cons',d:'Decide with a clear head',f:()=>'Decision:\n\nPros:\n+ \n+ \n\nCons:\n- \n- \n\nMy gut says:\n\n#decision'},
+ {n:'Project plan',d:'Scope, steps, owners',f:()=>'Project:\n\nOutcome:\n\nSteps:\n☐ \n☐ \n☐ \n\nRisks:\n\nDone when:\n\n#project'},
+ {n:'Travel plan',d:'Days, places, packing',f:()=>'Trip to:\nDates:\n\nDay 1:\nDay 2:\nDay 3:\n\nPacking:\n☐ \n☐ \n☐ \n\n#travel'},
+ {n:'Recipe',d:'Ingredients and steps',f:()=>'Recipe:\nServes:\n\nIngredients:\n- \n- \n- \n\nSteps:\n1. \n2. \n3. \n\n#recipe'},
+ {n:'Study notes',d:'Topic, key points, questions',f:()=>'Topic:\n\nKey points:\n• \n• \n• \n\nQuestions:\n\nSummary in one line:\n\n#study'},
+ {n:'Workout log',d:'Sets, reps, how it felt',f:()=>'Workout · '+dstr()+'\n\nExercise      Sets x Reps\n\n\n\nFelt:\n\n#workout'},
+ {n:'Brain dump',d:'Empty your head, sort later',f:()=>'Brain dump · '+dstr()+'\n\n\n\nMust do today:\n☐ \n\n#dump'}];
 function tplSheet(){const d=sheet('<h2>NEW PAGE</h2><div class="tpl" id="tg"></div>');const g=d.querySelector('#tg');
  TPL.forEach(t=>{const b=document.createElement('button');b.innerHTML='<b>'+t.n+'</b><small>'+t.d+'</small>';
   b.onclick=()=>{close();if(cur&&view==='editor'){if(!cur.text.trim())S.notes=S.notes.filter(x=>x!==cur);persist(true)}buzz();tick(true);newNote(t.f())};g.appendChild(b)})}
+
+/* ----- photos and sketches ----- */
+function fitImage(file,max,cb){const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);cb(c.toDataURL('image/jpeg',.72))};im.onerror=()=>{URL.revokeObjectURL(u);cb(null)};im.src=u}
+function addAtt(n,k,d){n.att=n.att||[];if(n.att.length>=8){toast('Up to 8 per page');return false}
+ n.att.push({id:uid(),k,d,t:Date.now()});n.updated=Date.now();
+ try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){n.att.pop();toast('Phone storage is full for BOX');return false}
+ return true}
+function attSheet(n){const a=n.att||[];
+ const d=sheet('<h2>PHOTOS AND SKETCHES</h2><div class="row"><button class="btn solid" id="ap">Add photo</button><button class="btn solid" id="as">Draw sketch</button></div><input type="file" id="af" accept="image/*" hidden><div class="agrid" id="ag"></div>'+(a.length?'':'<div class="res"><small>Nothing attached yet. Photos are shrunk to fit and kept on this phone only.</small></div>'));
+ const g=d.querySelector('#ag');
+ a.forEach(x=>{const b=document.createElement('button');b.className='athumb';b.setAttribute('aria-label',x.k==='s'?'Sketch':'Photo');const im=new Image();im.src=x.d;b.appendChild(im);b.onclick=()=>attView(n,x);g.appendChild(b)});
+ const f=d.querySelector('#af');d.querySelector('#ap').onclick=()=>f.click();
+ f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;toast('Adding photo');fitImage(file,900,u=>{if(!u){toast('Could not read that image');return}if(addAtt(n,'p',u)){persist(true);attSheet(n);toast('Photo added')}})};
+ d.querySelector('#as').onclick=()=>sketchSheet(n)}
+function attView(n,x){const d=sheet('<h2>'+(x.k==='s'?'SKETCH':'PHOTO')+'</h2><img class="aview" alt="" src="'+x.d+'"><div class="row"><button class="btn" id="ab">Back</button><button class="btn" id="ad">Delete</button></div>');
+ d.querySelector('#ab').onclick=()=>attSheet(n);d.querySelector('#ad').onclick=()=>{n.att=n.att.filter(y=>y!==x);persist(true);toast('Removed');attSheet(n)}}
+function sketchSheet(n){const cols=['#2a2230','#d6336c','#1c7ed6','#2f9e44'];
+ const d=sheet('<h2>SKETCH</h2><canvas id="sk" class="sk" width="640" height="480"></canvas><div class="row"><span class="dots" id="sc"></span><span><button class="btn" id="su">Undo</button> <button class="btn" id="sx">Clear</button></span></div><div class="row"><button class="btn" id="sb">Back</button><button class="btn solid" id="ss">Save sketch</button></div>');
+ const cv=d.querySelector('#sk'),g=cv.getContext('2d');let col=cols[0],hist=[],drawing=false,ink=false,lx=0,ly=0;
+ const blank=()=>{g.fillStyle='#fffdf7';g.fillRect(0,0,640,480);g.strokeStyle='rgba(120,120,160,.18)';g.lineWidth=1;for(let y=40;y<480;y+=40){g.beginPath();g.moveTo(0,y);g.lineTo(640,y);g.stroke()}};blank();
+ const pt=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*640/r.width,(e.clientY-r.top)*480/r.height]};
+ cv.style.touchAction='none';
+ cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);if(hist.length>=12)hist.shift();hist.push(g.getImageData(0,0,640,480));drawing=true;[lx,ly]=pt(e);g.strokeStyle=col;g.lineWidth=5;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(lx,ly);g.lineTo(lx+.1,ly+.1);g.stroke();ink=true};
+ cv.onpointermove=e=>{if(!drawing)return;const[x,y]=pt(e);g.beginPath();g.moveTo(lx,ly);g.lineTo(x,y);g.stroke();lx=x;ly=y};
+ cv.onpointerup=cv.onpointercancel=()=>{drawing=false};
+ const sc=d.querySelector('#sc');cols.forEach((c,i)=>{const b=document.createElement('button');b.style.background=c;b.className=i?'':'on';b.setAttribute('aria-label','Ink '+(i+1));b.onclick=()=>{col=c;sc.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};sc.appendChild(b)});
+ d.querySelector('#su').onclick=()=>{const h=hist.pop();if(h)g.putImageData(h,0,0)};
+ d.querySelector('#sx').onclick=()=>{hist.push(g.getImageData(0,0,640,480));blank();ink=false};
+ d.querySelector('#sb').onclick=()=>attSheet(n);
+ d.querySelector('#ss').onclick=()=>{if(!ink){toast('Draw something first');return}if(addAtt(n,'s',cv.toDataURL('image/jpeg',.8))){persist(true);toast('Sketch saved');attSheet(n)}}}
 
 /* ----- history, links ----- */
 function snap(n,force){if(!n||(!force&&(Date.now()-(n.lastSnap||0)<180000||n.text.length<12)))return;n.versions=n.versions||[];if(n.versions[0]&&n.versions[0].x===n.text)return;n.versions.unshift({t:Date.now(),x:n.text});n.versions=n.versions.slice(0,12);n.lastSnap=Date.now()}
@@ -856,7 +902,7 @@ function pstyleSheet(n){const cur0=n?(n.pstyle||''):(S.settings.pstyle||'plain')
 function dlabel(t){const d=new Date(t),n=new Date(),a=new Date(n.getFullYear(),n.getMonth(),n.getDate()),b=new Date(d.getFullYear(),d.getMonth(),d.getDate()),df=Math.round((a-b)/864e5);
  if(df<=0)return 'Today';if(df===1)return 'Yesterday';return d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})+(d.getFullYear()!==n.getFullYear()?' '+d.getFullYear():'')}
 const wc=n=>n.locked?0:(n.text.trim().match(/\S+/g)||[]).length;
-function hcard(n,extra){const pv=preview(n);return '<button class="card" data-id="'+n.id+'">'+(n.color?'<i class="dot" style="background:'+n.color+'"></i>':'')+'<b>'+esc(title(n))+(n.mood?' '+n.mood:'')+'</b>'+(pv?'<em class="pv" style="font-style:normal">'+esc(pv)+'</em>':'')+'<span>'+(extra||new Date(n.updated).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}))+(n.locked?'':' · '+wc(n)+' words')+'</span></button>'}
+function hcard(n,extra){const pv=preview(n);return '<button class="card" data-id="'+n.id+'">'+(n.color?'<i class="dot" style="background:'+n.color+'"></i>':'')+'<b>'+esc(title(n))+(n.mood?' '+n.mood:'')+'</b>'+(pv?'<em class="pv" style="font-style:normal">'+esc(pv)+'</em>':'')+'<span>'+(extra||new Date(n.updated).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}))+(n.locked?'':' · '+wc(n)+' words')+((n.att&&n.att.length)?' · 📎 '+n.att.length:'')+((n.remind&&n.remind>Date.now())?' · ⏰':'')+'</span></button>'}
 function renderHistory(){
  const b=$('#histBody'),ns=shown(),goal=S.settings.goal||0,now=new Date(),todayK=day(now);
  const start=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(13*7+now.getDay())),cells=[];let max=1,act=0;
@@ -1088,8 +1134,8 @@ ta.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.shiftKey|
  const nx=m[2]?(parseInt(m[2],10)+1)+'. ':m[1]==='•'?'• ':'☐ ';quiet=true;typing=true;replaceRange(p,p,'\n'+nx);typing=false;tick(true);buzz()});
 ta.addEventListener('click',()=>{if(ta.selectionStart!==ta.selectionEnd)return;const v=ta.value,p=ta.selectionStart,a=v.lastIndexOf('\n',p-1)+1;
  if(p===a+1&&(v[a]==='☐'||v[a]==='☑')){const was=v[a];replaceRange(a,a+1,was==='☐'?'☑':'☐');ta.setSelectionRange(a+1,a+1);buzz();tick(true)}});
-const FMT=[['Heading','h'],['Bullet','b'],['Checklist','c'],['Numbered','n'],['Quote','q'],['Divider','d'],['Date','dt'],['Time','tm'],['Tick ✓','t'],['Page link','l'],['Undo','u'],['Redo','r']];
-function fmtDo(k){const v=ta.value,p=ta.selectionStart,[a,b]=lineBounds(),line=v.slice(a,b),strip=x=>x.replace(/^(•|☐|☑|❝|\d+\.)\s?/,'');
+const FMT=[['Heading','h'],['Bullet','b'],['Checklist','c'],['Numbered','n'],['Quote','q'],['Divider','d'],['Date','dt'],['Time','tm'],['Tick ✓','t'],['Page link','l'],['Undo','u'],['Redo','r'],['🎤 Speak','mic']];
+function fmtDo(k){if(k==='mic'){dictate();return}const v=ta.value,p=ta.selectionStart,[a,b]=lineBounds(),line=v.slice(a,b),strip=x=>x.replace(/^(•|☐|☑|❝|\d+\.)\s?/,'');
  if(k==='h')replaceRange(a,b,strip(line).toUpperCase());
  else if(k==='b'||k==='c'||k==='n'||k==='q'){const pf={b:'• ',c:'☐ ',n:'1. ',q:'❝ '}[k];replaceRange(a,b,(line.startsWith(pf)&&k!=='n')?strip(line):pf+strip(line))}
  else if(k==='d')replaceRange(b,b,(line.trim()?'\n':'')+'———————————\n');
@@ -1105,6 +1151,26 @@ $('#tFmt').onclick=()=>{$('#stickerPop').hidden=true;$('#fmtPop').hidden=!$('#fm
 function toggleFocus(){const ed=$('#editor');ed.classList.add('fa');ed.classList.toggle('focus');$('#fmtPop').hidden=true;$('#stickerPop').hidden=true;clearTimeout(toggleFocus.t);toggleFocus.t=setTimeout(()=>{ed.classList.remove('fa');layout()},680);buzz()}
 $('#focus').onclick=toggleFocus;$('#focusExit').onclick=toggleFocus;
 
+/* phone features: voice typing, reminders, fingerprint, widget (the Android app provides BoxNative) */
+const NAT=window.BoxNative,CAPS=(()=>{try{return NAT&&NAT.caps?NAT.caps().split(','):[]}catch(e){return[]}})();
+function putText(t){if(!t||!cur)return;const v=ta.value,p=ta.selectionStart,pre=(p>0&&!/\s$/.test(v.slice(0,p)))?' ':'';let add=pre+t;if(v.length+add.length>3000){add=add.slice(0,3000-v.length);toast('Page is full')}if(!add)return;ta.value=v.slice(0,p)+add+v.slice(p);ta.setSelectionRange(p+add.length,p+add.length);input(true);buzz();try{ta.focus({preventScroll:true})}catch(e){ta.focus()}}
+window.__voice=t=>putText(String(t||'').trim());
+function dictate(){$('#fmtPop').hidden=true;
+ if(NAT&&NAT.voice){NAT.voice();return}
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast('Voice typing needs the Android app or Chrome');return}
+ try{const r=new SR();r.lang=navigator.language||'en-US';r.interimResults=false;r.onresult=e=>putText(e.results[0][0].transcript);r.onerror=()=>toast('Could not hear you');r.onstart=()=>toast('Listening…');r.start()}catch(e){toast('Voice typing is not available here')}}
+function fmtWhen(t){return new Date(t).toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}
+function remindSheet(n){const due=n.remind&&n.remind>Date.now();
+ const d=sheet('<h2>REMINDER</h2>'+(due?'<div class="res"><small>Reminding you '+fmtWhen(n.remind)+'</small></div>':'')+'<div class="row chips2" id="rq"></div><div class="row"><label for="rt">Pick a time</label><input type="datetime-local" id="rt" style="width:190px"></div><div class="row"><button class="btn" id="rc">'+(due?'Clear reminder':'Back')+'</button><button class="btn solid" id="rs">Set reminder</button></div>'+((NAT&&NAT.remind)?'':'<div class="res"><small>Notifications only ring in the Android app. Here the time is just saved.</small></div>'));
+ const set=ts=>{d.querySelector('#rt').value=new Date(ts-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16)};
+ const now=new Date(),at=(dd,h)=>{const x=new Date(now);x.setDate(x.getDate()+dd);x.setHours(h,0,0,0);return x.getTime()};
+ [['In 1 hour',Date.now()+36e5],['Tonight 8 pm',at(0,20)<Date.now()?at(1,20):at(0,20)],['Tomorrow 9 am',at(1,9)]].forEach(([l,ts])=>{const b=document.createElement('button');b.className='btn';b.textContent=l;b.onclick=()=>set(ts);d.querySelector('#rq').appendChild(b)});
+ d.querySelector('#rc').onclick=()=>{if(due){n.remind=0;if(NAT&&NAT.cancelRemind)NAT.cancelRemind(n.id);persist(true);toast('Reminder cleared')}pageSheet()};
+ d.querySelector('#rs').onclick=()=>{const v=d.querySelector('#rt').value;if(!v){toast('Pick a time first');return}const ts=new Date(v).getTime();if(!(ts>Date.now()+15000)){toast('Pick a time in the future');return}
+  n.remind=ts;if(NAT&&NAT.remind)NAT.remind(n.id,title(n),ts);persist(true);toast('Reminder set');pageSheet()}}
+let bioCb=null;window.__bio=ok=>{const cb=bioCb;bioCb=null;if(ok&&cb){close();cb()}};
+window.__launch=()=>{if(!NAT||!NAT.launch)return;let a='';try{a=NAT.launch()||''}catch(e){}if(!a)return;
+ if(a==='new'){if(cur&&view==='editor')leave();tplSheet()}else if(a.indexOf('open:')===0){const id=a.slice(5);if(S.notes.some(x=>x.id===id&&!x.deleted)){if(cur&&view==='editor')leave();openNote(id)}}};
 /* stickers */
 const sg=$('#stickers');STICKERS.forEach(s=>{const b=document.createElement('button');b.textContent=s;b.setAttribute('aria-label','Insert '+s);b.onclick=()=>{const p=ta.selectionStart,v=ta.value;if(v.length>=3000){toast('Page is full');return}ta.value=v.slice(0,p)+s+v.slice(p);ta.setSelectionRange(p+s.length,p+s.length);input(true);buzz();ta.focus()};sg.appendChild(b)});
 $('#tFlower').onclick=()=>{$('#fmtPop').hidden=true;$('#stickerPop').hidden=!$('#stickerPop').hidden};
@@ -1145,6 +1211,8 @@ function pageSheet(){const n=cur;if(!n)return;const dl=[...new Set(live().map(x=
  '<div class="row"><span class="l">Text size</span><div class="seg" id="sz"><button data-s="15">S</button><button data-s="17">M</button><button data-s="20">L</button></div></div>'+
  '<div class="row"><span class="l">Typeface</span><button class="btn" id="fnt">'+esc(fontOf(n))+' ›</button></div>'+
  '<div class="row"><span class="l">Page style</span><button class="btn" id="pst">'+PS[psOf(n)].n+' ›</button></div>'+
+ '<div class="row"><span class="l">Reminder</span><button class="btn" id="rmb">'+((n.remind&&n.remind>Date.now())?fmtWhen(n.remind):'Set')+' ›</button></div>'+
+ '<div class="row"><span class="l">Photos and sketches</span><button class="btn" id="atb">'+((n.att&&n.att.length)||'Add')+' ›</button></div>'+
  '<div class="row"><span class="l">Download page</span><button class="btn solid" id="dlp">PNG · JPG · PDF</button></div>'+
  '<div class="row"><button class="btn" id="hi">History</button><button class="btn" id="ln">Links</button><button class="btn" id="dp">Duplicate</button></div>'+
  '<div class="row"><button class="btn" id="cp">Copy text</button><button class="btn" id="cm">Copy Markdown</button></div>'+
@@ -1156,8 +1224,8 @@ function pageSheet(){const n=cur;if(!n)return;const dl=[...new Set(live().map(x=
  tg('#gp',v=>{n.pinned=v;persist(true)});
  tg('#gl',v=>{if(v&&!S.settings.pin){d.querySelector('#gl').classList.remove('on');toast('Set a PIN in Studio first');return}n.locked=v;if(v)unlocked.add(n.id);persist(true)});
  d.querySelectorAll('#sz button').forEach(b=>{b.classList.toggle('on',+b.dataset.s===S.settings.size);b.onclick=()=>{S.settings.size=+b.dataset.s;applySettings();persist(true);d.querySelectorAll('#sz button').forEach(x=>x.classList.toggle('on',x===b));layout()}});
- d.querySelector('#fnt').onclick=()=>fontSheet(n);d.querySelector('#pst').onclick=()=>pstyleSheet(n);d.querySelector('#dlp').onclick=()=>exportSheet(n);d.querySelector('#hi').onclick=historySheet;d.querySelector('#ln').onclick=linksSheet;
- d.querySelector('#dp').onclick=()=>{const c={...n,id:uid(),created:Date.now(),updated:Date.now(),pinned:false,versions:[],lastSnap:0,stickers:(n.stickers||[]).map(x=>({...x}))};S.notes.push(c);persist(true);close();toast('Duplicated')};
+ d.querySelector('#atb').onclick=()=>attSheet(n);d.querySelector('#rmb').onclick=()=>remindSheet(n);d.querySelector('#fnt').onclick=()=>fontSheet(n);d.querySelector('#pst').onclick=()=>pstyleSheet(n);d.querySelector('#dlp').onclick=()=>exportSheet(n);d.querySelector('#hi').onclick=historySheet;d.querySelector('#ln').onclick=linksSheet;
+ d.querySelector('#dp').onclick=()=>{const c={...n,id:uid(),created:Date.now(),updated:Date.now(),pinned:false,versions:[],lastSnap:0,stickers:(n.stickers||[]).map(x=>({...x})),att:(n.att||[]).map(x=>({...x,id:uid()})),remind:0};S.notes.push(c);persist(true);close();toast('Duplicated')};
  d.querySelector('#cp').onclick=async()=>{toast(await copy(n.text)?'Copied':'Could not copy');close()};
  d.querySelector('#cm').onclick=async()=>{toast(await copy(mdOf(n))?'Markdown copied':'Could not copy');close()};
  d.querySelector('#ar').onclick=()=>{n.archived=Date.now();exitEditor('Archived')};
@@ -1165,13 +1233,13 @@ function pageSheet(){const n=cur;if(!n)return;const dl=[...new Set(live().map(x=
 
 /* pin */
 function pinPrompt(ok){const d=sheet('<h2>LOCKED PAGE</h2><input type="password" id="pn" inputmode="numeric" maxlength="4" placeholder="4-digit PIN" autocomplete="off"><div id="pe" style="margin-top:8px;font-size:11px;color:#b2384f;min-height:14px"></div>');
- const i=d.querySelector('#pn');i.focus();i.oninput=()=>{if(i.value.length===4){if(i.value===S.settings.pin){close();ok()}else{d.querySelector('#pe').textContent='Wrong PIN.';i.value=''}}}}
+ const i=d.querySelector('#pn');if(S.settings.bio&&CAPS.indexOf('bio')>=0&&NAT&&NAT.bio){bioCb=ok;const bb=document.createElement('button');bb.className='btn';bb.textContent='Use fingerprint';bb.style.marginTop='10px';bb.onclick=()=>{bioCb=ok;NAT.bio()};d.appendChild(bb);setTimeout(()=>{bioCb=ok;NAT.bio()},350)}else{i.focus()}i.oninput=()=>{if(i.value.length===4){if(i.value===S.settings.pin){close();ok()}else{d.querySelector('#pe').textContent='Wrong PIN.';i.value=''}}}}
 
 /* ---------- studio ---------- */
 function renderStudio(){const s=S.settings,b=$('#studioBody');
  b.innerHTML='<div class="sec"><h2>LOOK</h2><div class="row"><span class="l">Style</span><div class="seg" id="lk"><button data-v="paper">Paper</button><button data-v="glass">Liquid Glass</button></div></div>'+(s.look==='glass'?'<div class="row"><span class="l">Appearance</span><div class="seg" id="md"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div><div class="row"><span class="l">Smooth mode</span><div class="seg" id="pf"><button data-v="auto">Auto</button><button data-v="full">Full glass</button><button data-v="lite">Lite</button></div></div>':'')+'</div>'+insightsHTML()+'<div class="sec"><h2>'+(s.look==='glass'?'COLOR':'PAPER')+'</h2><div class="row"><span class="swatches" id="sw"></span></div><div class="row"><span class="l">Typeface</span><button class="btn" id="fo"></button></div><div class="row"><span class="l">Page style</span><button class="btn" id="ps0"></button></div></div>'+
  '<div class="sec"><h2>SOUND &amp; TOUCH</h2><div class="row"><span class="l">Typewriter sound</span><button class="tog'+(s.sound?' on':'')+'" data-k="sound" role="switch" aria-label="Sound"></button></div><div class="row"><span class="l">Haptics</span><button class="tog'+(s.haptic?' on':'')+'" data-k="haptic" role="switch" aria-label="Haptics"></button></div><div class="row"><span class="l">Lamp ambience</span><div class="seg" id="am"><button data-v="off">Off</button><button data-v="rain">Rain</button><button data-v="hum">Hum</button></div></div><div class="row"><span class="l">Key sound</span><div class="seg" id="sn"><button data-v="classic">Classic</button><button data-v="soft">Soft</button><button data-v="clack">Clack</button></div></div></div>'+
- '<div class="sec"><h2>WRITING</h2><div class="row"><span class="l">Sort pages by</span><div class="seg" id="so"><button data-v="updated">Edited</button><button data-v="created">Created</button><button data-v="az">A–Z</button></div></div><div class="row"><label for="gl2">Daily goal (characters)</label><input type="number" id="gl2" min="0" max="3000" style="width:90px" value="'+s.goal+'"></div><div class="row"><label for="pn2">PIN for locked pages</label><input type="password" id="pn2" inputmode="numeric" maxlength="4" placeholder="4 digits" style="width:110px" value="'+esc(s.pin)+'"></div></div>'+
+ '<div class="sec"><h2>WRITING</h2><div class="row"><span class="l">Sort pages by</span><div class="seg" id="so"><button data-v="updated">Edited</button><button data-v="created">Created</button><button data-v="az">A–Z</button></div></div><div class="row"><label for="gl2">Daily goal (characters)</label><input type="number" id="gl2" min="0" max="3000" style="width:90px" value="'+s.goal+'"></div><div class="row"><label for="pn2">PIN for locked pages</label><input type="password" id="pn2" inputmode="numeric" maxlength="4" placeholder="4 digits" style="width:110px" value="'+esc(s.pin)+'"></div>'+(CAPS.indexOf('bio')>=0?'<div class="row"><span class="l">Unlock with fingerprint</span><button class="tog'+(s.bio?' on':'')+'" data-k="bio" role="switch" aria-label="Fingerprint unlock"></button></div>':'')+'</div>'+
  '<div class="sec"><h2>BACKUP</h2><div class="row"><span class="l">Copy every page as JSON</span><button class="btn" id="ex">Copy</button></div><div class="row"><span class="l">Copy as plain text</span><button class="btn" id="ext">Copy</button></div><div style="padding-top:10px"><textarea class="plain" id="im" rows="3" placeholder="Paste a BOX backup here to import"></textarea><button class="btn solid" id="imb" style="margin-top:8px">Import</button></div></div>'+
  '<div class="sec"><h2>ARCHIVE</h2><div id="arl"></div></div><div class="sec"><h2>TRASH · KEPT 30 DAYS</h2><div id="tl"></div></div>';
  const sw=b.querySelector('#sw');Object.keys(THEMES).forEach(k=>{const x=document.createElement('button');x.style.background=THEMES[k][0];x.className=s.theme===k?'on':'';x.setAttribute('aria-label',k);x.title=k;x.onclick=()=>{s.theme=k;applySettings();persist(true);renderStudio()};sw.appendChild(x)});
@@ -1202,11 +1270,11 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>layout());
 window.__boxBack=()=>{if($('#overlay').firstChild){close();return true}if(view==='editor'){leave();return true}if(view==='studio'||view==='history'){show('home');return true}return false};
 show('home');
 (function boot(){const home=$('#home'),sp=$('#splash');
- if(matchMedia('(prefers-reduced-motion: reduce)').matches||!home.animate){if(sp)sp.remove();booted=true;perfProbe();return}
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||!home.animate){if(sp)sp.remove();booted=true;perfProbe();window.__launch();return}
  const els=home.querySelectorAll('.head-wrap,.search,.chips:not([hidden]),#list>*,.home-car,.tabs');
  home.classList.add('pre-in');
  setTimeout(()=>{home.classList.remove('pre-in');stagger(els,0)},1350);
- setTimeout(()=>{if(sp)sp.remove();booted=true;perfProbe()},2300)})();
+ setTimeout(()=>{if(sp)sp.remove();booted=true;perfProbe();window.__launch()},2300)})();
 })();
 </script>
 
