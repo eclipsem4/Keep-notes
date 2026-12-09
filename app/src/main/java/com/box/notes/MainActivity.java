@@ -1,7 +1,10 @@
 package com.box.notes;
 
 import android.Manifest;
+import android.annotation.TargetApi;
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -11,6 +14,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.speech.RecognizerIntent;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
@@ -20,12 +24,20 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private String pendingLaunch = "";
+
+    private void js(final String code) {
+        runOnUiThread(new Runnable() { public void run() { if (web != null) web.evaluateJavascript(code, null); } });
+    }
 
     /** Called from the page: BoxNative.save(name, mime, base64). Saves PNG/JPG to Pictures/BOX and PDF to Downloads/BOX. */
     class Bridge {
@@ -69,6 +81,75 @@ public class MainActivity extends Activity {
             }
         }
 
+
+        /** Which phone features this app can use, e.g. "voice,remind,bio". */
+        @JavascriptInterface
+        public String caps() {
+            String c = "voice,remind,widget";
+            PackageManager pm = getPackageManager();
+            if (Build.VERSION.SDK_INT >= 28 && (pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
+                    || pm.hasSystemFeature("android.hardware.biometrics.face")
+                    || pm.hasSystemFeature("android.hardware.biometrics.iris"))) c += ",bio";
+            return c;
+        }
+
+        /** Schedule a notification for a page. */
+        @JavascriptInterface
+        public boolean remind(String id, String title, double when) {
+            try {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    runOnUiThread(new Runnable() { public void run() {
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9); } });
+                }
+                AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, (long) when, reminderIntent(id, title));
+                return true;
+            } catch (Exception e) {
+                return say("Could not set the reminder");
+            }
+        }
+
+        @JavascriptInterface
+        public void cancelRemind(String id) {
+            try {
+                AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+                am.cancel(reminderIntent(id, ""));
+            } catch (Exception ignored) { }
+        }
+
+        /** Speak to write: opens the phone's voice recogniser, result comes back to window.__voice(text). */
+        @JavascriptInterface
+        public void voice() {
+            runOnUiThread(new Runnable() { public void run() {
+                try {
+                    Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to write");
+                    startActivityForResult(i, 11);
+                } catch (Exception e) {
+                    say("Voice typing is not available on this phone");
+                }
+            } });
+        }
+
+        /** Fingerprint / face prompt, answer comes back to window.__bio(true|false). */
+        @JavascriptInterface
+        public void bio() {
+            runOnUiThread(new Runnable() { public void run() {
+                if (Build.VERSION.SDK_INT < 28) { js("window.__bio&&window.__bio(false)"); return; }
+                try { bioPrompt(); } catch (Exception e) { js("window.__bio&&window.__bio(false)"); }
+            } });
+        }
+
+        /** What the widget or a notification asked for ("new" or "open:<id>"), read once. */
+        @JavascriptInterface
+        public String launch() {
+            String a = pendingLaunch;
+            pendingLaunch = "";
+            return a;
+        }
+
         private boolean say(final String m) {
             runOnUiThread(new Runnable() {
                 public void run() { Toast.makeText(MainActivity.this, m, Toast.LENGTH_LONG).show(); }
@@ -104,7 +185,58 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        String a0 = getIntent().getStringExtra("action");
+        if (a0 != null) pendingLaunch = a0;
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+
+    private PendingIntent reminderIntent(String id, String title) {
+        Intent i = new Intent(this, ReminderReceiver.class);
+        i.putExtra("id", id);
+        i.putExtra("t", title);
+        return PendingIntent.getBroadcast(this, id.hashCode(), i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    @TargetApi(28)
+    private void bioPrompt() {
+        android.hardware.biometrics.BiometricPrompt p = new android.hardware.biometrics.BiometricPrompt.Builder(this)
+                .setTitle("Unlock page")
+                .setNegativeButton("Use PIN", getMainExecutor(), new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) { js("window.__bio&&window.__bio(false)"); }
+                }).build();
+        p.authenticate(new android.os.CancellationSignal(), getMainExecutor(),
+                new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r) {
+                        js("window.__bio&&window.__bio(true)");
+                    }
+                    @Override
+                    public void onAuthenticationError(int code, CharSequence msg) {
+                        js("window.__bio&&window.__bio(false)");
+                    }
+                });
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == 11 && res == RESULT_OK && data != null) {
+            ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (r != null && !r.isEmpty()) js("window.__voice&&window.__voice(" + JSONObject.quote(r.get(0)) + ")");
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String a = intent.getStringExtra("action");
+        if (a != null && a.length() > 0) {
+            pendingLaunch = a;
+            js("window.__launch&&window.__launch()");
+        }
     }
 
     @Override
