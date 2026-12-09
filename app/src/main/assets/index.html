@@ -544,6 +544,10 @@ html,body{overscroll-behavior:none}
 #app[data-fx=fast][data-mode=dark] :is(.pop,.toast){background-color:rgba(34,26,48,.94)}
 .card{content-visibility:auto;contain-intrinsic-size:auto 78px}
 #app{-webkit-tap-highlight-color:transparent}
+#hSel.on{color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.mdv{max-height:60vh;overflow:auto;line-height:1.55;font-size:15px;padding:4px 2px}.mdv h1,.mdv h2,.mdv h3{margin:.7em 0 .3em;line-height:1.2}.mdv blockquote{margin:.5em 0;padding-left:10px;border-left:3px solid var(--accent);opacity:.85}.mdv code{background:rgba(127,127,127,.18);padding:1px 5px;border-radius:5px}.mdv a{color:var(--accent);text-decoration:underline}.mdv hr{border:0;border-top:1px solid rgba(127,127,127,.35)}.mdv ul{padding-left:20px}
+.athumb.au{display:grid;place-items:center;font-size:26px}audio.aud{width:100%}
+.wel li{margin:8px 0;line-height:1.4}
 </style>
 </head>
 <body>
@@ -558,7 +562,7 @@ html,body{overscroll-behavior:none}
       <p class="sub" id="sub"></p>
       <div class="ribbon"><span id="streak"></span><div class="bar"><i id="goalbar"></i></div><span id="goaltxt"></span></div>
     </div>
-    <div class="search"><input id="hq" type="text" placeholder="Search pages" aria-label="Search pages" autocomplete="off"><button id="hTpl" aria-label="New page from a template"></button><button id="hSel" aria-label="Select pages" style="font-size:11px;font-weight:700;letter-spacing:.06em;padding:0 10px">SELECT</button></div>
+    <div class="search"><input id="hq" type="text" placeholder="Search pages" aria-label="Search pages" autocomplete="off"><button id="hTpl" aria-label="New page from a template"></button><button id="hSel" aria-label="Select pages"></button></div>
     <div class="chips" id="chips"></div>
     <div id="list"></div>
     <div class="home-car" id="homecar"></div>
@@ -813,7 +817,8 @@ function renderHome(){
   if(selMode&&sel.has(n.id))c.style.outline='2px solid var(--accent)';
   c.addEventListener('click',e=>{if(selMode){e.preventDefault();sel.has(n.id)?sel.delete(n.id):sel.add(n.id);buzz();renderHome();selBar();return}if(long)return;if(e.target.classList.contains('x')){n.deleted=Date.now();persist(true);renderHome();toastU('Moved to trash',()=>{n.deleted=0;persist(true);renderHome()});return}openNote(n.id)});
   c.addEventListener('keydown',e=>{if(e.key==='Enter')openNote(n.id)});l.appendChild(c)})}
-$('#hTpl').onclick=()=>tplSheet();$('#hSel').onclick=()=>{selMode=!selMode;sel.clear();selBar();renderHome()};let hqT;$('#hq').oninput=()=>{clearTimeout(hqT);hqT=setTimeout(renderHome,120)};
+$('#hSel').innerHTML='<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 12.3l2.8 2.8L16.2 9.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+$('#hTpl').onclick=()=>tplSheet();$('#hSel').onclick=()=>{selMode=!selMode;$('#hSel').classList.toggle('on',selMode);sel.clear();selBar();renderHome()};let hqT;$('#hq').oninput=()=>{clearTimeout(hqT);hqT=setTimeout(renderHome,120)};
 
 /* ----- templates ----- */
 const dstr=()=>new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
@@ -849,14 +854,25 @@ function addAtt(n,k,d){n.att=n.att||[];if(n.att.length>=8){toast('Up to 8 per pa
  try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){n.att.pop();toast('Phone storage is full for Keep Ideas');return false}
  return true}
 function attSheet(n){const a=n.att||[];
- const d=sheet('<h2>PHOTOS AND SKETCHES</h2><div class="row"><button class="btn solid" id="ap">Add photo</button><button class="btn solid" id="as">Draw sketch</button></div><input type="file" id="af" accept="image/*" hidden><div class="agrid" id="ag"></div>'+(a.length?'':'<div class="res"><small>Nothing attached yet. Photos are shrunk to fit and kept on this phone only.</small></div>'));
+ const d=sheet('<h2>PHOTOS AND SKETCHES</h2><div class="row"><button class="btn solid" id="ap">Add photo</button><button class="btn solid" id="as">Draw sketch</button><button class="btn solid" id="av">Record voice</button></div><input type="file" id="af" accept="image/*" hidden><div class="agrid" id="ag"></div>'+(a.length?'':'<div class="res"><small>Nothing attached yet. Photos are shrunk to fit and kept on this phone only.</small></div>'));
  const g=d.querySelector('#ag');
- a.forEach(x=>{const b=document.createElement('button');b.className='athumb';b.setAttribute('aria-label',x.k==='s'?'Sketch':'Photo');const im=new Image();im.src=x.d;b.appendChild(im);b.onclick=()=>attView(n,x);g.appendChild(b)});
+ a.forEach(x=>{const b=document.createElement('button');b.className='athumb';b.setAttribute('aria-label',x.k==='s'?'Sketch':'Photo');if(x.k==='a'){b.className='athumb au';b.textContent='🎙️';b.setAttribute('aria-label','Voice note')}else{const im=new Image();im.src=x.d;b.appendChild(im)}b.onclick=()=>attView(n,x);g.appendChild(b)});
  const f=d.querySelector('#af');d.querySelector('#ap').onclick=()=>f.click();
  f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;toast('Adding photo');fitImage(file,900,u=>{if(!u){toast('Could not read that image');return}if(addAtt(n,'p',u)){persist(true);attSheet(n);toast('Photo added')}})};
- d.querySelector('#as').onclick=()=>sketchSheet(n)}
-function attView(n,x){const d=sheet('<h2>'+(x.k==='s'?'SKETCH':'PHOTO')+'</h2><img class="aview" alt="" src="'+x.d+'"><div class="row"><button class="btn" id="ab">Back</button><button class="btn" id="ad">Delete</button></div>');
+ d.querySelector('#as').onclick=()=>sketchSheet(n);d.querySelector('#av').onclick=()=>recSheet(n)}
+function attView(n,x){const d=sheet('<h2>'+(x.k==='a'?'VOICE NOTE':x.k==='s'?'SKETCH':'PHOTO')+'</h2>'+(x.k==='a'?'<audio class="aud" controls src="'+x.d+'"></audio>':'<img class="aview" alt="" src="'+x.d+'">')+'<div class="row"><button class="btn" id="ab">Back</button><button class="btn" id="ad">Delete</button></div>');
  d.querySelector('#ab').onclick=()=>attSheet(n);d.querySelector('#ad').onclick=()=>{n.att=n.att.filter(y=>y!==x);persist(true);toast('Removed');attSheet(n)}}
+function recSheet(n){const d=sheet('<h2>VOICE NOTE</h2><div class="res"><small id="rs">Tap Start and speak. Up to 90 seconds.</small></div><div class="row"><button class="btn solid" id="rg">Start</button><button class="btn" id="rb">Back</button></div>');
+ let mr=null,ch=[],st=null,tk=0,t0=0;const stop=()=>{clearInterval(tk);try{mr&&mr.state!=='inactive'&&mr.stop()}catch(e){}try{st&&st.getTracks().forEach(t=>t.stop())}catch(e){}};
+ d.querySelector('#rb').onclick=()=>{if(mr)mr.onstop=null;stop();attSheet(n)};
+ d.querySelector('#rg').onclick=async()=>{const g=d.querySelector('#rg'),rs=d.querySelector('#rs');
+  if(mr&&mr.state==='recording'){mr.stop();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){rs.textContent='Recording is not available here. It works in the Android app.';return}
+  try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){rs.textContent='Microphone access was blocked. Allow it in phone settings.';return}
+  try{mr=new MediaRecorder(st,{audioBitsPerSecond:24000})}catch(e){mr=new MediaRecorder(st)}
+  ch=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
+  mr.onstop=()=>{stop();const bl=new Blob(ch,{type:mr.mimeType||'audio/webm'});const fr=new FileReader();fr.onload=()=>{if(addAtt(n,'a',fr.result)){persist(true);toast('Voice note saved');attSheet(n)}};fr.readAsDataURL(bl)};
+  mr.start();t0=Date.now();g.textContent='Stop & save';buzz();tk=setInterval(()=>{const sec=Math.round((Date.now()-t0)/1000);rs.textContent='Recording… '+sec+'s';if(sec>=90)mr.stop()},300)}}
 function sketchSheet(n){const cols=['#2a2230','#d6336c','#1c7ed6','#2f9e44'];
  const d=sheet('<h2>SKETCH</h2><canvas id="sk" class="sk" width="640" height="480"></canvas><div class="row"><span class="dots" id="sc"></span><span><button class="btn" id="su">Undo</button> <button class="btn" id="sx">Clear</button></span></div><div class="row"><button class="btn" id="sb">Back</button><button class="btn solid" id="ss">Save sketch</button></div>');
  const cv=d.querySelector('#sk'),g=cv.getContext('2d');let col=cols[0],hist=[],drawing=false,ink=false,lx=0,ly=0;
@@ -1236,13 +1252,15 @@ $('#tFind').onclick=()=>{const d=sheet('<h2>SEARCH THE BOX</h2><input type="text
 /* note settings */
 $('#tSet').onclick=()=>{if(cur)pageSheet()};
 function exitEditor(msg){persist(true);close();cur=null;ambient(false);setLamp(false,true);$('#editor').classList.remove('focus');show(backTo);if(msg)toast(msg)}
+function mdHTML(t,cur){const inl=x=>esc(x).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\[\[([^\]]{1,60})\]\]/g,(m,a)=>'<a data-pg="'+a+'">'+a+'</a>');let o='',ul=false;for(const L of t.split('\n')){let m;const cl=()=>{if(ul){o+='</ul>';ul=false}};if(m=L.match(/^(#{1,3}) (.+)/)){cl();o+='<h'+m[1].length+'>'+inl(m[2])+'</h'+m[1].length+'>'}else if(m=L.match(/^\s*(?:[-*•]|☐|☑) (.+)/)){if(!ul){o+='<ul>';ul=true}o+='<li>'+(/☐/.test(L)?'☐ ':/☑/.test(L)?'☑ ':'')+inl(m[1])+'</li>'}else if(/^---+$/.test(L.trim())){cl();o+='<hr>'}else if(m=L.match(/^> ?(.*)/)){cl();o+='<blockquote>'+inl(m[1])+'</blockquote>'}else{cl();o+=L.trim()?'<p style="margin:.4em 0">'+inl(L)+'</p>':''}}if(ul)o+='</ul>';return o}
+function mdSheet(n){const d=sheet('<h2>FORMATTED VIEW</h2><div class="mdv">'+mdHTML(n.text)+'</div><div class="row"><button class="btn" id="mb">Close</button></div><div class="sub" style="margin:6px 0 0">Use # Heading, **bold**, *italic*, - lists, &gt; quotes, [[links]]</div>');d.querySelector('#mb').onclick=close;d.querySelectorAll('[data-pg]').forEach(a=>a.onclick=()=>{const t=all=>live().find(x=>x!==n&&title(x).toLowerCase()===a.dataset.pg.toLowerCase());const x=t();if(x){close();leave();setTimeout(()=>openNote(x.id),60)}else toast('No page with that title')})}
 function linkRows(n){const nm=x=>title(x).toLowerCase(),out=[...new Set([...n.text.matchAll(/\[\[([^\]]{1,60})\]\]/g)].map(m=>m[1].trim()))],all=live();const tgt=out.map(o=>all.find(x=>x!==n&&nm(x)===o.toLowerCase())).filter(Boolean),me=nm(n),back=all.filter(x=>x!==n&&!x.locked&&x.text.toLowerCase().includes('[['+me+']]'));const set=[...new Map([...tgt,...back].map(x=>[x.id,x])).values()];if(!set.length)return '<div class="row"><span class="l">Linked pages</span><span class="sub" style="margin:0">Type [[Page title]] in a note to link it</span></div>';return '<div class="row" style="flex-wrap:wrap"><span class="l">Linked pages</span>'+set.map(x=>'<button class="btn" data-lk="'+x.id+'">'+esc(title(x).slice(0,22))+'</button>').join('')+'</div>'}
 function pageSheet(){const n=cur;if(!n)return;const dl=[...new Set(live().map(x=>x.drawer).filter(Boolean))],t=n.text,words=(t.trim().match(/\S+/g)||[]).length,sent=(t.match(/[.!?]+(\s|$)/g)||[]).length;
  const d=sheet('<h2>THIS PAGE</h2><div class="stats"><div><b>'+words+'</b><small>words</small></div><div><b>'+t.length+'</b><small>characters</small></div><div><b>'+sent+'</b><small>sentences</small></div><div><b>'+Math.max(1,Math.round(words/200))+'m</b><small>to read</small></div></div>'+
  '<div class="row"><span class="l">Mood</span><span class="moods" id="mo"></span></div>'+
  '<div class="row"><span class="l">Color</span><span class="dots" id="co"></span></div>'+
  '<div class="row"><label for="dr">Drawer</label><input type="text" id="dr" list="drl" placeholder="e.g. Ideas" style="width:150px" value="'+esc(n.drawer||'')+'"><datalist id="drl">'+dl.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div>'+
- (linkRows(n))+'<div class="row"><span class="l">Pin to top</span><button class="tog'+(n.pinned?' on':'')+'" id="gp" role="switch" aria-label="Pin"></button></div>'+
+ '<div class="row"><span class="l">Formatted view</span><button class="btn" id="mdp">Open</button></div>'+(linkRows(n))+'<div class="row"><span class="l">Pin to top</span><button class="tog'+(n.pinned?' on':'')+'" id="gp" role="switch" aria-label="Pin"></button></div>'+
  '<div class="row"><span class="l">Lock with PIN</span><button class="tog'+(n.locked?' on':'')+'" id="gl" role="switch" aria-label="Lock"></button></div>'+
  '<div class="row"><span class="l">Text size</span><div class="seg" id="sz"><button data-s="15">S</button><button data-s="17">M</button><button data-s="20">L</button></div></div>'+
  '<div class="row"><span class="l">Typeface</span><button class="btn" id="fnt">'+esc(fontOf(n))+' ›</button></div>'+
@@ -1262,6 +1280,7 @@ function pageSheet(){const n=cur;if(!n)return;const dl=[...new Set(live().map(x=
  tg('#gl',v=>{if(v&&!S.settings.pin){d.querySelector('#gl').classList.remove('on');toast('Set a PIN in Studio first');return}n.locked=v;if(v)unlocked.add(n.id);persist(true)});
  d.querySelectorAll('#sz button').forEach(b=>{b.classList.toggle('on',+b.dataset.s===S.settings.size);b.onclick=()=>{S.settings.size=+b.dataset.s;applySettings();persist(true);d.querySelectorAll('#sz button').forEach(x=>x.classList.toggle('on',x===b));layout()}});
  d.querySelector('#atb').onclick=()=>attSheet(n);d.querySelector('#rmb').onclick=()=>remindSheet(n);d.querySelector('#rdb').onclick=()=>{readAloud(n);close()};d.querySelector('#fnt').onclick=()=>fontSheet(n);d.querySelector('#pst').onclick=()=>pstyleSheet(n);d.querySelector('#dlp').onclick=()=>exportSheet(n);d.querySelector('#hi').onclick=historySheet;d.querySelector('#ln').onclick=linksSheet;
+ d.querySelector('#mdp').onclick=()=>mdSheet(n);
  d.querySelectorAll('[data-lk]').forEach(b=>b.onclick=()=>{const id=b.dataset.lk;close();leave();setTimeout(()=>openNote(id),60)});
  d.querySelector('#dp').onclick=()=>{const c={...n,id:uid(),created:Date.now(),updated:Date.now(),pinned:false,versions:[],lastSnap:0,stickers:(n.stickers||[]).map(x=>({...x})),att:(n.att||[]).map(x=>({...x,id:uid()})),remind:0};S.notes.push(c);persist(true);close();toast('Duplicated')};
  d.querySelector('#cp').onclick=async()=>{toast(await copy(n.text)?'Copied':'Could not copy');close()};
@@ -1279,7 +1298,7 @@ function renderStudio(){const s=S.settings,b=$('#studioBody');
  '<div class="sec"><h2>SOUND &amp; TOUCH</h2><div class="row"><span class="l">Typewriter sound</span><button class="tog'+(s.sound?' on':'')+'" data-k="sound" role="switch" aria-label="Sound"></button></div><div class="row"><span class="l">Haptics</span><button class="tog'+(s.haptic?' on':'')+'" data-k="haptic" role="switch" aria-label="Haptics"></button></div><div class="row"><span class="l">Lamp ambience</span><div class="seg" id="am"><button data-v="off">Off</button><button data-v="rain">Rain</button><button data-v="hum">Hum</button></div></div><div class="row"><span class="l">Key sound</span><div class="seg" id="sn"><button data-v="classic">Classic</button><button data-v="soft">Soft</button><button data-v="clack">Clack</button></div></div></div>'+
  '<div class="sec"><h2>WRITING</h2><div class="row"><span class="l">Sort pages by</span><div class="seg" id="so"><button data-v="updated">Edited</button><button data-v="created">Created</button><button data-v="az">A–Z</button></div></div><div class="row"><label for="gl2">Daily goal (characters)</label><input type="number" id="gl2" min="0" max="3000" style="width:90px" value="'+s.goal+'"></div><div class="row"><span class="l">Daily writing reminder</span><button class="tog'+(s.daily?' on':'')+'" data-k="daily" role="switch" aria-label="Daily reminder"></button></div><div class="row"><label for="dt2">Remind me at</label><input type="time" id="dt2" value="'+esc(s.dailyAt||'21:00')+'" style="width:120px"></div><div class="row"><label for="pn2">PIN for locked pages</label><input type="password" id="pn2" inputmode="numeric" maxlength="4" placeholder="4 digits" style="width:110px" value="'+esc(s.pin)+'"></div>'+(CAPS.indexOf('bio')>=0?'<div class="row"><span class="l">Unlock with fingerprint</span><button class="tog'+(s.bio?' on':'')+'" data-k="bio" role="switch" aria-label="Fingerprint unlock"></button></div>':'')+'</div>'+
  '<div class="sec"><h2>BACKUP</h2><div class="row"><span class="l">Save a backup file</span><button class="btn solid" id="exf">Save</button></div><div class="row"><span class="l">Export whole notebook (Markdown)</span><button class="btn" id="exm">Export</button></div><div class="row"><span class="l">Restore from a file</span><button class="btn" id="imf">Choose</button><input type="file" id="rf" accept=".json,application/json,text/plain" hidden></div><div class="row"><span class="l">Copy every page as JSON</span><button class="btn" id="ex">Copy</button></div><div class="row"><span class="l">Copy as plain text</span><button class="btn" id="ext">Copy</button></div><div style="padding-top:10px"><textarea class="plain" id="im" rows="3" placeholder="Paste a Keep Ideas backup here to import"></textarea><button class="btn solid" id="imb" style="margin-top:8px">Import</button></div></div>'+
- '<div class="sec"><h2>ARCHIVE</h2><div id="arl"></div></div><div class="sec"><h2>TRASH · KEPT 30 DAYS</h2><div id="tl"></div></div><div class="ver">Keep Ideas v2.7 · '+(GFX.on&&b.closest('#app').dataset.perf!=='lite'?'glass refraction on':'glass simple mode')+'</div>';
+ '<div class="sec"><h2>ARCHIVE</h2><div id="arl"></div></div><div class="sec"><h2>TRASH · KEPT 30 DAYS</h2><div id="tl"></div></div><div class="ver">Keep Ideas v2.8 · '+(GFX.on&&b.closest('#app').dataset.perf!=='lite'?'glass refraction on':'glass simple mode')+'</div>';
  const sw=b.querySelector('#sw');Object.keys(THEMES).forEach(k=>{const x=document.createElement('button');x.style.background=THEMES[k][0];x.className=s.theme===k?'on':'';x.setAttribute('aria-label',k);x.title=k;x.onclick=()=>{s.theme=k;applySettings();persist(true);renderStudio()};sw.appendChild(x)});
  const fo=b.querySelector('#fo');fo.textContent=s.font+' ›';fo.onclick=()=>fontSheet(null);const p0=b.querySelector('#ps0');p0.textContent=PS[s.pstyle&&PS[s.pstyle]?s.pstyle:'plain'].n+' ›';p0.onclick=()=>pstyleSheet(null);
  b.querySelectorAll('#lk button').forEach(x=>{x.classList.toggle('on',x.dataset.v===(s.look||'paper'));x.onclick=()=>{const v=x.dataset.v;if(v===(s.look||'paper'))return;
@@ -1312,14 +1331,17 @@ function renderStudio(){const s=S.settings,b=$('#studioBody');
 window.addEventListener('pagehide',()=>persist(true));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)persist(true)});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>layout());
+function welcome(){try{if(S.settings.welcomed||live().length>2){S.settings.welcomed=1;persist(true);return}}catch(e){return}
+ const d=sheet('<h2>WELCOME TO KEEP IDEAS</h2><ul class="wel" style="padding-left:18px;margin:6px 0"><li><b>Swipe</b> a page left to trash it, right to pin it.</li><li><b>Select</b> (the tick button) lets you move many pages at once.</li><li>Type <b>[[Page title]]</b> to link pages together.</li><li>Open a page, tap the lamp or the details button for photos, <b>voice notes</b>, sketches and reminders.</li><li>Studio has backup, Liquid Glass and a daily reminder.</li></ul><div class="row"><button class="btn solid" id="wk">Start writing</button></div>');
+ d.querySelector('#wk').onclick=()=>{S.settings.welcomed=1;persist(true);close()}}
 window.__boxBack=()=>{if($('#overlay').firstChild){close();return true}if(view==='editor'){leave();return true}if(view==='studio'||view==='history'){show('home');return true}return false};
 show('home');
 (function boot(){const home=$('#home'),sp=$('#splash');
- if(matchMedia('(prefers-reduced-motion: reduce)').matches||!home.animate){if(sp)sp.remove();booted=true;perfProbe();window.__launch();return}
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||!home.animate){if(sp)sp.remove();booted=true;perfProbe();window.__launch();welcome();return}
  const els=home.querySelectorAll('.head-wrap,.search,.chips:not([hidden]),#list>*,.home-car,.tabs');
  home.classList.add('pre-in');
  setTimeout(()=>{home.classList.remove('pre-in');stagger(els,0)},1350);
- setTimeout(()=>{if(sp)sp.remove();booted=true;perfProbe();window.__launch()},2300)})();
+ setTimeout(()=>{if(sp)sp.remove();booted=true;perfProbe();window.__launch();welcome()},2300)})();
 })();
 </script>
 
