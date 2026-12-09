@@ -11,7 +11,7 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="BOX"
+        android:label="Keep Ideas"
         android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
         <activity
             android:name=".MainActivity"
@@ -26,7 +26,7 @@
             </intent-filter>
         </activity>
         <receiver android:name=".ReminderReceiver" android:exported="false" />
-        <receiver android:name=".BoxWidget" android:exported="true" android:label="BOX new page">
+        <receiver android:name=".BoxWidget" android:exported="true" android:label="Keep Ideas: new page">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
                     v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
                     v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
                     v.put(MediaStore.MediaColumns.RELATIVE_PATH,
-                            (img ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS) + "/BOX");
+                            (img ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS) + "/KeepIdeas");
                     Uri col = img ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI
                                   : MediaStore.Downloads.EXTERNAL_CONTENT_URI;
                     Uri u = getContentResolver().insert(col, v);
@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
                         return say("Allow storage access, then press Save again");
                     }
                     File dir = new File(Environment.getExternalStoragePublicDirectory(
-                            img ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS), "BOX");
+                            img ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS), "KeepIdeas");
                     dir.mkdirs();
                     File f = new File(dir, name);
                     FileOutputStream fo = new FileOutputStream(f);

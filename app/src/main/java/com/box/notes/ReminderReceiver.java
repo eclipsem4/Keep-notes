@@ -31,7 +31,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(ctx, CHANNEL) : new Notification.Builder(ctx);
         b.setSmallIcon(android.R.drawable.ic_menu_edit)
-                .setContentTitle("BOX reminder")
+                .setContentTitle("Keep Ideas reminder")
                 .setContentText(title)
                 .setContentIntent(pi)
                 .setAutoCancel(true);
