@@ -24,6 +24,11 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -35,6 +40,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private String pendingLaunch = "";
     private ValueCallback<Uri[]> fileCb;
+    private Uri scanUri;
 
     private void js(final String code) {
         runOnUiThread(new Runnable() { public void run() { if (web != null) web.evaluateJavascript(code, null); } });
@@ -155,6 +161,36 @@ public class MainActivity extends Activity {
             } });
         }
 
+
+        /** Scan text from a photo: camera or gallery, then on-device text recognition. Answer goes to window.__scan(text). */
+        @JavascriptInterface
+        public void scan() {
+            runOnUiThread(new Runnable() { public void run() {
+                try {
+                    Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                    pick.setType("image/*");
+                    Intent chooser = Intent.createChooser(pick, "Scan text from");
+                    scanUri = null;
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        ContentValues v = new ContentValues();
+                        v.put(MediaStore.MediaColumns.DISPLAY_NAME, "scan-" + System.currentTimeMillis() + ".jpg");
+                        v.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+                        v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/KeepIdeas");
+                        scanUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                        if (scanUri != null) {
+                            Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                            cam.putExtra(MediaStore.EXTRA_OUTPUT, scanUri);
+                            chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
+                        }
+                    }
+                    startActivityForResult(chooser, 31);
+                } catch (Exception e) {
+                    say("Could not open the camera or gallery");
+                    js("window.__scan&&window.__scan('')");
+                }
+            } });
+        }
+
         /** What the widget or a notification asked for ("new" or "open:<id>"), read once. */
         @JavascriptInterface
         public String launch() {
@@ -238,6 +274,40 @@ public class MainActivity extends Activity {
                 });
     }
 
+
+    private void dropScanUri() {
+        if (scanUri != null) {
+            try { getContentResolver().delete(scanUri, null, null); } catch (Exception ignored) { }
+            scanUri = null;
+        }
+    }
+
+    private void recognise(final Uri u) {
+        try {
+            final InputImage img = InputImage.fromFilePath(this, u);
+            final TextRecognizer latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+            final TextRecognizer deva = TextRecognition.getClient(new DevanagariTextRecognizerOptions.Builder().build());
+            latin.process(img).addOnCompleteListener(new com.google.android.gms.tasks.OnCompleteListener<com.google.mlkit.vision.text.Text>() {
+                @Override
+                public void onComplete(com.google.android.gms.tasks.Task<com.google.mlkit.vision.text.Text> t1) {
+                    final String a = t1.isSuccessful() ? t1.getResult().getText() : "";
+                    deva.process(img).addOnCompleteListener(new com.google.android.gms.tasks.OnCompleteListener<com.google.mlkit.vision.text.Text>() {
+                        @Override
+                        public void onComplete(com.google.android.gms.tasks.Task<com.google.mlkit.vision.text.Text> t2) {
+                            String b = t2.isSuccessful() ? t2.getResult().getText() : "";
+                            String best = b.trim().length() > a.trim().length() ? b : a;
+                            js("window.__scan&&window.__scan(" + JSONObject.quote(best) + ")");
+                            latin.close();
+                            deva.close();
+                        }
+                    });
+                }
+            });
+        } catch (Exception e) {
+            js("window.__scan&&window.__scan('')");
+        }
+    }
+
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
@@ -246,6 +316,19 @@ public class MainActivity extends Activity {
                 fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
                 fileCb = null;
             }
+            return;
+        }
+        if (req == 31) {
+            Uri u = null;
+            if (res == RESULT_OK) {
+                if (data != null && data.getData() != null) { u = data.getData(); dropScanUri(); }
+                else u = scanUri;
+            } else {
+                dropScanUri();
+            }
+            if (u == null) { js("window.__scan&&window.__scan('')"); return; }
+            scanUri = null;
+            recognise(u);
             return;
         }
         if (req == 11 && res == RESULT_OK && data != null) {
