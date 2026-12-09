@@ -3,8 +3,6 @@ package com.box.notes;
 import android.Manifest;
 import android.annotation.TargetApi;
 import android.app.Activity;
-import android.app.AlarmManager;
-import android.app.PendingIntent;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -18,6 +16,8 @@ import android.speech.RecognizerIntent;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -34,6 +34,7 @@ import java.util.ArrayList;
 public class MainActivity extends Activity {
     private WebView web;
     private String pendingLaunch = "";
+    private ValueCallback<Uri[]> fileCb;
 
     private void js(final String code) {
         runOnUiThread(new Runnable() { public void run() { if (web != null) web.evaluateJavascript(code, null); } });
@@ -102,8 +103,7 @@ public class MainActivity extends Activity {
                     runOnUiThread(new Runnable() { public void run() {
                         requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9); } });
                 }
-                AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, (long) when, reminderIntent(id, title));
+                Reminders.set(MainActivity.this, id, title, (long) when);
                 return true;
             } catch (Exception e) {
                 return say("Could not set the reminder");
@@ -112,10 +112,23 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void cancelRemind(String id) {
+            try { Reminders.cancel(MainActivity.this, id); } catch (Exception ignored) { }
+        }
+
+        /** Daily writing reminder at hour:minute, or off. */
+        @JavascriptInterface
+        public boolean daily(boolean on, int hour, int minute) {
             try {
-                AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
-                am.cancel(reminderIntent(id, ""));
-            } catch (Exception ignored) { }
+                if (on && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    runOnUiThread(new Runnable() { public void run() {
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9); } });
+                }
+                Reminders.daily(MainActivity.this, on, hour, minute);
+                return true;
+            } catch (Exception e) {
+                return say("Could not set the daily reminder");
+            }
         }
 
         /** Speak to write: opens the phone's voice recogniser, result comes back to window.__voice(text). */
@@ -176,6 +189,21 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(true);
 
         web.addJavascriptInterface(new Bridge(), "BoxNative");
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                try {
+                    startActivityForResult(p.createIntent(), 21);
+                } catch (Exception e) {
+                    fileCb = null;
+                    cb.onReceiveValue(null);
+                    return false;
+                }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -185,19 +213,10 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        String a0 = getIntent().getStringExtra("action");
-        if (a0 != null) pendingLaunch = a0;
+        readIntent(getIntent());
         web.loadUrl("file:///android_asset/index.html");
     }
 
-
-    private PendingIntent reminderIntent(String id, String title) {
-        Intent i = new Intent(this, ReminderReceiver.class);
-        i.putExtra("id", id);
-        i.putExtra("t", title);
-        return PendingIntent.getBroadcast(this, id.hashCode(), i,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-    }
 
     @TargetApi(28)
     private void bioPrompt() {
@@ -222,6 +241,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == 21) {
+            if (fileCb != null) {
+                fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+                fileCb = null;
+            }
+            return;
+        }
         if (req == 11 && res == RESULT_OK && data != null) {
             ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             if (r != null && !r.isEmpty()) js("window.__voice&&window.__voice(" + JSONObject.quote(r.get(0)) + ")");
@@ -232,11 +258,20 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        String a = intent.getStringExtra("action");
-        if (a != null && a.length() > 0) {
-            pendingLaunch = a;
-            js("window.__launch&&window.__launch()");
+        readIntent(intent);
+        if (pendingLaunch.length() > 0) js("window.__launch&&window.__launch()");
+    }
+
+    /** Turns a widget tap, a notification tap or "Share to Keep Ideas" into a launch action for the page. */
+    private void readIntent(Intent in) {
+        if (in == null) return;
+        if (Intent.ACTION_SEND.equals(in.getAction())) {
+            CharSequence t = in.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (t != null && t.length() > 0) pendingLaunch = "share:" + t;
+            return;
         }
+        String a = in.getStringExtra("action");
+        if (a != null && a.length() > 0) pendingLaunch = a;
     }
 
     @Override
