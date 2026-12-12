@@ -16,7 +16,6 @@ import android.speech.RecognizerIntent;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
-import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -228,19 +227,6 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "BoxNative");
         web.setWebChromeClient(new WebChromeClient() {
             @Override
-            public void onPermissionRequest(final PermissionRequest r) {
-                runOnUiThread(new Runnable() {
-                    public void run() {
-                        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                            pendingPerm = r;
-                            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 41);
-                        } else {
-                            r.grant(r.getResources());
-                        }
-                    }
-                });
-            }
-            @Override
             public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
                 fileCb = cb;
@@ -360,18 +346,6 @@ public class MainActivity extends Activity {
     }
 
     /** Turns a widget tap, a notification tap or "Share to Keep Ideas" into a launch action for the page. */
-    private PermissionRequest pendingPerm;
-
-    @Override
-    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
-        super.onRequestPermissionsResult(code, perms, res);
-        if (code == 41 && pendingPerm != null) {
-            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) pendingPerm.grant(pendingPerm.getResources());
-            else pendingPerm.deny();
-            pendingPerm = null;
-        }
-    }
-
     private void readIntent(Intent in) {
         if (in == null) return;
         if (Intent.ACTION_SEND.equals(in.getAction())) {
